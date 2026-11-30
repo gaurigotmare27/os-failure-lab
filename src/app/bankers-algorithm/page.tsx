@@ -30,6 +30,33 @@ export default function BankersAlgorithmPage() {
   const [requestVector, setRequestVector] = useState<number[]>(() => [1, 0, 2]);
   const [requestResult, setRequestResult] = useState<RequestEvaluationResult | null>(null);
 
+  // Total Resources Helper State (Textbook capacity helper)
+  const [showTotalHelper, setShowTotalHelper] = useState<boolean>(false);
+  const [totalResourcesInput, setTotalResourcesInput] = useState<number[]>(() => [10, 5, 7]);
+
+  // Sum of currently allocated resources across all processes
+  const totalAllocated = useMemo(() => {
+    return state.resourceNames.map((_, j) =>
+      state.allocation.reduce((sum, row) => sum + (row[j] ?? 0), 0)
+    );
+  }, [state.allocation, state.resourceNames]);
+
+  // Implied Total System Resources = Available + Total Allocated
+  const impliedTotal = useMemo(() => {
+    return state.resourceNames.map(
+      (_, j) => (state.available[j] ?? 0) + totalAllocated[j]
+    );
+  }, [state.available, totalAllocated, state.resourceNames]);
+
+  // Handle setting Available from Total Resources: Available = Total - Allocated
+  const handleApplyTotalResources = () => {
+    const newAvailable = totalResourcesInput.map((tot, j) =>
+      Math.max(0, tot - (totalAllocated[j] ?? 0))
+    );
+    setState({ ...state, available: newAvailable });
+    setRequestResult(null);
+  };
+
   // Calculate auto-derived Need Matrix
   const needMatrix = useMemo(() => {
     return calculateNeedMatrix(state);
@@ -102,6 +129,7 @@ export default function BankersAlgorithmPage() {
     });
 
     setRequestVector(new Array(newCount).fill(0));
+    setTotalResourcesInput(Array.from({ length: newCount }, (_, j) => totalResourcesInput[j] ?? 10));
     setRequestResult(null);
   };
 
@@ -134,6 +162,7 @@ export default function BankersAlgorithmPage() {
     setState(structuredClone(defaultBankerSampleState));
     setSelectedProcessIdx(1);
     setRequestVector([1, 0, 2]);
+    setTotalResourcesInput([10, 5, 7]);
     setRequestResult(null);
   };
 
@@ -228,26 +257,122 @@ export default function BankersAlgorithmPage() {
             </div>
 
             {/* Available Resource Vector */}
-            <div className="flex items-center gap-3 bg-blue-50/60 border border-blue-200 rounded-lg p-2.5">
-              <span className="text-xs font-bold text-blue-900 uppercase tracking-wider">
-                Available Vector:
-              </span>
-              <div className="flex items-center gap-2">
-                {state.resourceNames.map((rName, j) => (
-                  <div key={rName} className="flex items-center gap-1">
-                    <span className="text-xs font-mono font-bold text-blue-700">{rName}:</span>
-                    <input
-                      type="number"
-                      min="0"
-                      value={state.available[j] ?? 0}
-                      onChange={(e) => handleUpdateAvailable(j, e.target.value)}
-                      className="w-14 rounded border border-blue-300 bg-white px-2 py-0.5 text-xs font-mono font-bold text-center text-blue-900 focus:outline-hidden focus:ring-1 focus:ring-blue-500 shadow-2xs"
-                    />
-                  </div>
-                ))}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <div className="flex items-center gap-3 bg-blue-50/60 border border-blue-200 rounded-lg p-2.5">
+                <div>
+                  <span className="text-xs font-bold text-blue-900 uppercase tracking-wider block">
+                    Available Vector:
+                  </span>
+                  <span className="text-2xs text-blue-700 font-mono">
+                    (Currently Free / Unallocated)
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {state.resourceNames.map((rName, j) => (
+                    <div key={rName} className="flex items-center gap-1">
+                      <span className="text-xs font-mono font-bold text-blue-700">{rName}:</span>
+                      <input
+                        type="number"
+                        min="0"
+                        value={state.available[j] ?? 0}
+                        onChange={(e) => handleUpdateAvailable(j, e.target.value)}
+                        className="w-14 rounded border border-blue-300 bg-white px-2 py-0.5 text-xs font-mono font-bold text-center text-blue-900 focus:outline-hidden focus:ring-1 focus:ring-blue-500 shadow-2xs"
+                      />
+                    </div>
+                  ))}
+                </div>
               </div>
+
+              {/* Toggle Total Resources Helper */}
+              <button
+                type="button"
+                onClick={() => setShowTotalHelper(!showTotalHelper)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition-colors shadow-2xs"
+              >
+                <span>{showTotalHelper ? "Hide Total Helper" : "Calculate from Total Resources"}</span>
+              </button>
             </div>
           </div>
+
+          {/* Quick Metrics & Total Resources Helper Panel */}
+          <div className="pt-3 border-t border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-4 text-slate-600 font-mono">
+              <span>
+                Total Allocated (<span className="font-sans">∑Alloc</span>):{" "}
+                <strong className="text-slate-900">[{totalAllocated.join(", ")}]</strong>
+              </span>
+              <span className="text-slate-300">|</span>
+              <span>
+                Available (Free):{" "}
+                <strong className="text-blue-700">[{state.available.join(", ")}]</strong>
+              </span>
+              <span className="text-slate-300">|</span>
+              <span>
+                Implied Total Capacity:{" "}
+                <strong className="text-emerald-700">[{impliedTotal.join(", ")}]</strong>
+              </span>
+            </div>
+          </div>
+
+          {/* Total System Resources Calculator Panel */}
+          {showTotalHelper && (
+            <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-blue-200/80 pb-2">
+                <div>
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-blue-950">
+                    Textbook Total System Resources (E) Calculator
+                  </h4>
+                  <p className="text-2xs text-blue-800">
+                    Formula: Available = Total System Resources − Total Allocated (∑ Allocation)
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-slate-800 font-mono">
+                    Total System Resources (E):
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {state.resourceNames.map((rName, j) => (
+                      <div key={rName} className="flex items-center gap-1">
+                        <span className="text-xs font-mono font-bold text-slate-700">{rName}:</span>
+                        <input
+                          type="number"
+                          min="0"
+                          value={totalResourcesInput[j] ?? 10}
+                          onChange={(e) => {
+                            const val = Math.max(0, parseInt(e.target.value) || 0);
+                            const next = [...totalResourcesInput];
+                            next[j] = val;
+                            setTotalResourcesInput(next);
+                          }}
+                          className="w-14 rounded border border-slate-300 bg-white px-2 py-0.5 text-xs font-mono font-bold text-center text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-blue-500 shadow-2xs"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 text-xs font-mono text-slate-700">
+                  <span>− Allocated: [{totalAllocated.join(", ")}]</span>
+                  <span>= Available: <strong>[{totalResourcesInput.map((t, j) => Math.max(0, t - (totalAllocated[j] ?? 0))).join(", ")}]</strong></span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleApplyTotalResources}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 hover:bg-blue-700 px-3 py-1.5 text-xs font-bold text-white transition-colors shadow-xs"
+                >
+                  <span>Apply Computed Available Vector</span>
+                </button>
+              </div>
+
+              <div className="p-2.5 rounded-lg bg-white/80 border border-blue-200 text-2xs text-blue-900 leading-relaxed">
+                <strong>💡 Operating Systems Concept Note:</strong> In textbook problems (Silberschatz / Galvin), when given <em>&ldquo;Total instances in the system: A=10, B=5, C=7&rdquo;</em>, this is the <strong>Total Capacity</strong>, NOT the Available vector. The Available vector is the unallocated portion: <code>Available = Total [10, 5, 7] − Allocated [7, 2, 5] = [3, 3, 2]</code>. If you enter [10, 5, 7] into Available directly, you give the system 10 free A&apos;s on top of 7 already allocated (17 total), causing P0 to run first.
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Validation Errors Alert */}

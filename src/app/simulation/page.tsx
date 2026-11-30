@@ -36,6 +36,8 @@ import {
   WaitForGraph,
   ResourceMonitor,
   EventLog,
+  CpuDispatcherVisualizer,
+  ScenarioDomainVisualizer,
 } from "@/components/simulation";
 import { saveSimulationRun } from "@/lib/simulation/history";
 
@@ -90,6 +92,7 @@ function SimulationLabContent() {
 
   // Playback Control State
   const [isRunning, setIsRunning] = useState<boolean>(false);
+  const [playbackSpeed, setPlaybackSpeed] = useState<number>(750);
   const [enableAging, setEnableAging] = useState<boolean>(false);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -185,6 +188,14 @@ function SimulationLabContent() {
       return;
     }
     setIsRunning(true);
+
+    // Auto-scroll smoothly down to Execution Timeline (Gantt Trace)
+    setTimeout(() => {
+      const timelineElement = document.getElementById("execution-timeline-section");
+      if (timelineElement) {
+        timelineElement.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }, 100);
   };
 
   // Handle pause continuous playback
@@ -211,7 +222,7 @@ function SimulationLabContent() {
     if (isRunning) {
       intervalRef.current = setInterval(() => {
         handleStep();
-      }, 750);
+      }, playbackSpeed);
     } else {
       if (intervalRef.current !== null) {
         clearInterval(intervalRef.current);
@@ -225,7 +236,7 @@ function SimulationLabContent() {
         intervalRef.current = null;
       }
     };
-  }, [isRunning, handleStep]);
+  }, [isRunning, handleStep, playbackSpeed]);
 
   // Clean up interval on unmount
   useEffect(() => {
@@ -480,6 +491,46 @@ function SimulationLabContent() {
               >
                 <span>{saveToast ? "Saved to Reports!" : "Save Run"}</span>
               </button>
+
+              {/* SPEED TOGGLE */}
+              <div className="flex items-center rounded-lg border border-slate-300 bg-slate-50 p-0.5 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setPlaybackSpeed(1200)}
+                  className={`px-2 py-1 rounded-md transition-all ${
+                    playbackSpeed === 1200
+                      ? "bg-white text-blue-700 font-bold shadow-2xs border border-slate-200"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                  title="0.5x Slow animation speed"
+                >
+                  0.5x
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPlaybackSpeed(750)}
+                  className={`px-2 py-1 rounded-md transition-all ${
+                    playbackSpeed === 750
+                      ? "bg-white text-blue-700 font-bold shadow-2xs border border-slate-200"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                  title="1x Normal animation speed"
+                >
+                  1x
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPlaybackSpeed(300)}
+                  className={`px-2 py-1 rounded-md transition-all ${
+                    playbackSpeed === 300
+                      ? "bg-white text-blue-700 font-bold shadow-2xs border border-slate-200"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                  title="2x Fast animation speed"
+                >
+                  2x
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -598,13 +649,30 @@ function SimulationLabContent() {
           </div>
         )}
 
-        {/* SECTION 1: Thread State Monitor */}
+        {/* CONCEPTUAL DOMAIN & ALGORITHM METAPHOR VISUALIZER */}
+        <section id="domain-visualizer-section" aria-labelledby="domain-visualizer-section">
+          <ScenarioDomainVisualizer
+            scenarioId={selectedScenarioId}
+            snapshot={snapshot}
+          />
+        </section>
+
+        {/* SECTION 1: CPU Execution Engine & Dispatcher Visualizer */}
+        <section id="cpu-dispatcher-section" aria-labelledby="cpu-dispatcher-section">
+          <CpuDispatcherVisualizer snapshot={snapshot} isRunning={isRunning} />
+        </section>
+
+        {/* SECTION 2: Thread State Monitor */}
         <section id="thread-state-section" aria-labelledby="thread-state-section">
           <ThreadStateTable snapshot={snapshot} />
         </section>
 
         {/* SECTION 2: Execution Timeline */}
-        <section id="execution-timeline-section" aria-labelledby="execution-timeline-section">
+        <section
+          id="execution-timeline-section"
+          aria-labelledby="execution-timeline-section"
+          className="scroll-mt-28"
+        >
           <ExecutionTimeline snapshot={snapshot} />
         </section>
 
