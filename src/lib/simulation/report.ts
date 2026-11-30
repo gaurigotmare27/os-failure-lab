@@ -271,3 +271,120 @@ export function downloadFile(content: string, filename: string, mimeType: string
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
+
+export interface CPUSchedulingReportData {
+  projectName: "OS Failure Lab - CPU Scheduling";
+  algorithm: string;
+  isPreemptive: boolean;
+  timeQuantum?: number;
+  processes: Array<{
+    id: string;
+    arrivalTime: number;
+    burstTime: number;
+    priority: number;
+    completionTime: number;
+    turnaroundTime: number;
+    waitingTime: number;
+    responseTime: number;
+  }>;
+  metrics: {
+    totalExecutionTime: number;
+    cpuBusyTime: number;
+    cpuIdleTime: number;
+    cpuUtilization: number;
+    contextSwitches: number;
+    averageWaitingTime: number;
+    averageTurnaroundTime: number;
+    averageResponseTime: number;
+  };
+  ganttChart: Array<{
+    processId: string | null;
+    startTime: number;
+    endTime: number;
+  }>;
+  generatedAt: string;
+}
+
+export function exportCPUSchedulingAsJson(report: CPUSchedulingReportData): string {
+  return JSON.stringify(report, null, 2);
+}
+
+export function exportCPUSchedulingAsCsv(report: CPUSchedulingReportData): string {
+  const rows: string[] = [];
+  rows.push("SECTION: METADATA");
+  rows.push("Project,OS Failure Lab - CPU Scheduling");
+  rows.push(`Algorithm,"${report.algorithm}"`);
+  rows.push(`Preemptive,${report.isPreemptive ? "YES" : "NO"}`);
+  rows.push(`Time Quantum,${report.timeQuantum ?? "N/A"}`);
+  rows.push(`Generated At,${report.generatedAt}`);
+  rows.push("");
+  rows.push("SECTION: METRICS SUMMARY");
+  rows.push("Metric,Value,Unit");
+  rows.push(`Average Waiting Time,${report.metrics.averageWaitingTime},ticks`);
+  rows.push(`Average Turnaround Time,${report.metrics.averageTurnaroundTime},ticks`);
+  rows.push(`Average Response Time,${report.metrics.averageResponseTime},ticks`);
+  rows.push(`Total Execution Time,${report.metrics.totalExecutionTime},ticks`);
+  rows.push(`Context Switches,${report.metrics.contextSwitches},switches`);
+  rows.push(`CPU Utilization,${report.metrics.cpuUtilization},%`);
+  rows.push("");
+  rows.push("SECTION: PROCESS TELEMETRY");
+  rows.push("Process ID,Arrival Time,Burst Time,Priority,Completion Time,Turnaround Time,Waiting Time,Response Time");
+  for (const p of report.processes) {
+    rows.push(
+      `"${p.id}",${p.arrivalTime},${p.burstTime},${p.priority},${p.completionTime},${p.turnaroundTime},${p.waitingTime},${p.responseTime}`
+    );
+  }
+  return rows.join("\n");
+}
+
+export interface BankersReportData {
+  projectName: "OS Failure Lab - Banker's Algorithm";
+  processNames: string[];
+  resourceNames: string[];
+  available: number[];
+  allocation: number[][];
+  maximum: number[][];
+  need: number[][];
+  safety: {
+    isSafe: boolean;
+    safeSequence: string[];
+    explanation: string;
+  };
+  generatedAt: string;
+}
+
+export function exportBankersAsJson(report: BankersReportData): string {
+  return JSON.stringify(report, null, 2);
+}
+
+export function exportBankersAsCsv(report: BankersReportData): string {
+  const rows: string[] = [];
+  rows.push("SECTION: METADATA");
+  rows.push("Project,OS Failure Lab - Banker's Deadlock Avoidance");
+  rows.push(`State,${report.safety.isSafe ? "SAFE" : "UNSAFE"}`);
+  rows.push(`Safe Sequence,"${report.safety.safeSequence.join(" -> ")}"`);
+  rows.push(`Generated At,${report.generatedAt}`);
+  rows.push("");
+  rows.push("SECTION: AVAILABLE VECTOR");
+  rows.push(report.resourceNames.join(","));
+  rows.push(report.available.join(","));
+  rows.push("");
+  rows.push("SECTION: ALLOCATION MATRIX");
+  rows.push("Process," + report.resourceNames.join(","));
+  report.processNames.forEach((p, i) => {
+    rows.push(`"${p}",` + report.allocation[i].join(","));
+  });
+  rows.push("");
+  rows.push("SECTION: MAXIMUM MATRIX");
+  rows.push("Process," + report.resourceNames.join(","));
+  report.processNames.forEach((p, i) => {
+    rows.push(`"${p}",` + report.maximum[i].join(","));
+  });
+  rows.push("");
+  rows.push("SECTION: NEED MATRIX");
+  rows.push("Process," + report.resourceNames.join(","));
+  report.processNames.forEach((p, i) => {
+    rows.push(`"${p}",` + report.need[i].join(","));
+  });
+  return rows.join("\n");
+}

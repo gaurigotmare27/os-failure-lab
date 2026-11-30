@@ -701,6 +701,161 @@ function executeSignal(
 }
 
 /**
+ * Evaluates an operation condition against current shared memory or thread registers.
+ */
+function evaluateCondition(
+  snapshot: SimulationSnapshot,
+  thread: ThreadDefinition,
+  condition: import("./types").OperationCondition
+): boolean {
+  let actualVal: number | string | boolean = 0;
+
+  if (condition.variable) {
+    const v = snapshot.sharedVariables.find(
+      (varDef) => varDef.id === condition.variable || varDef.name === condition.variable
+    );
+    if (v) {
+      actualVal = v.currentValue;
+    }
+  } else if (condition.register) {
+    actualVal = snapshot.threadRegisters[thread.id]?.[condition.register] ?? 0;
+  }
+
+  const expectedVal = condition.value;
+
+  switch (condition.operator) {
+    case "EQUALS":
+      return String(actualVal) === String(expectedVal);
+    case "NOT_EQUALS":
+      return String(actualVal) !== String(expectedVal);
+    case "GREATER_THAN":
+      return Number(actualVal) > Number(expectedVal);
+    case "LESS_THAN":
+      return Number(actualVal) < Number(expectedVal);
+    case "GREATER_OR_EQUAL":
+      return Number(actualVal) >= Number(expectedVal);
+    case "LESS_OR_EQUAL":
+      return Number(actualVal) <= Number(expectedVal);
+    default:
+      return true;
+  }
+}
+
+/**
+ * Executes an atomic increment operation on a shared variable.
+ */
+function executeAtomicIncrement(
+  snapshot: SimulationSnapshot,
+  thread: ThreadDefinition,
+  op: ThreadOperation
+): void {
+  emitEvent(
+    snapshot,
+    thread.id,
+    "OPERATION_START",
+    `Thread '${thread.name}' started ATOMIC_INCREMENT (${op.description})`,
+    op.resourceId ?? null
+  );
+
+  const targetVar = snapshot.sharedVariables.find(
+    (v) =>
+      v.id === op.resourceId ||
+      v.name === op.resourceId ||
+      (op.payload?.variable && v.name === op.payload.variable)
+  );
+
+  if (targetVar) {
+    const oldVal = Number(targetVar.currentValue) || 0;
+    const newVal = oldVal + 1;
+    targetVar.currentValue = newVal;
+
+    if (op.payload?.targetRegister) {
+      const reg = String(op.payload.targetRegister);
+      if (!snapshot.threadRegisters[thread.id]) {
+        snapshot.threadRegisters[thread.id] = {};
+      }
+      snapshot.threadRegisters[thread.id][reg] = newVal;
+    }
+
+    emitEvent(
+      snapshot,
+      thread.id,
+      "ATOMIC_OPERATION",
+      `Thread '${thread.name}' atomically incremented shared variable '${targetVar.name}' (${oldVal} -> ${newVal})`,
+      targetVar.id
+    );
+  }
+
+  emitEvent(
+    snapshot,
+    thread.id,
+    "OPERATION_COMPLETE",
+    `Thread '${thread.name}' completed ATOMIC_INCREMENT`,
+    op.resourceId ?? null
+  );
+
+  thread.currentOperationIndex += 1;
+  handleThreadCompletion(snapshot, thread);
+}
+
+/**
+ * Executes an atomic decrement operation on a shared variable.
+ */
+function executeAtomicDecrement(
+  snapshot: SimulationSnapshot,
+  thread: ThreadDefinition,
+  op: ThreadOperation
+): void {
+  emitEvent(
+    snapshot,
+    thread.id,
+    "OPERATION_START",
+    `Thread '${thread.name}' started ATOMIC_DECREMENT (${op.description})`,
+    op.resourceId ?? null
+  );
+
+  const targetVar = snapshot.sharedVariables.find(
+    (v) =>
+      v.id === op.resourceId ||
+      v.name === op.resourceId ||
+      (op.payload?.variable && v.name === op.payload.variable)
+  );
+
+  if (targetVar) {
+    const oldVal = Number(targetVar.currentValue) || 0;
+    const newVal = Math.max(0, oldVal - 1);
+    targetVar.currentValue = newVal;
+
+    if (op.payload?.targetRegister) {
+      const reg = String(op.payload.targetRegister);
+      if (!snapshot.threadRegisters[thread.id]) {
+        snapshot.threadRegisters[thread.id] = {};
+      }
+      snapshot.threadRegisters[thread.id][reg] = newVal;
+    }
+
+    emitEvent(
+      snapshot,
+      thread.id,
+      "ATOMIC_OPERATION",
+      `Thread '${thread.name}' atomically decremented shared variable '${targetVar.name}' (${oldVal} -> ${newVal})`,
+      targetVar.id
+    );
+  }
+
+  emitEvent(
+    snapshot,
+    thread.id,
+    "OPERATION_COMPLETE",
+    `Thread '${thread.name}' completed ATOMIC_DECREMENT`,
+    op.resourceId ?? null
+  );
+
+  thread.currentOperationIndex += 1;
+  handleThreadCompletion(snapshot, thread);
+}
+
+/**
  * Executes the next pending operation for the specified thread.
  *
  * Invariants:
@@ -744,6 +899,23 @@ export function executeNextOperation(
   const duration = op.duration && op.duration > 0 ? op.duration : 1;
   nextSnapshot.logicalTime += duration;
 
+  // Check conditional execution guard (e.g. conditional WAIT/SIGNAL)
+  if (op.condition) {
+    const isConditionMet = evaluateCondition(nextSnapshot, targetThread, op.condition);
+    if (!isConditionMet) {
+      emitEvent(
+        nextSnapshot,
+        targetThread.id,
+        "OPERATION_COMPLETE",
+        `Thread '${targetThread.name}' skipped conditional ${op.type} (${op.description}) because condition was not met`,
+        op.resourceId ?? null
+      );
+      targetThread.currentOperationIndex += 1;
+      handleThreadCompletion(nextSnapshot, targetThread);
+      return nextSnapshot;
+    }
+  }
+
   // Execute operation based on operation type
   switch (op.type) {
     case "READ":
@@ -772,6 +944,14 @@ export function executeNextOperation(
 
     case "SIGNAL":
       executeSignal(nextSnapshot, targetThread, op);
+      break;
+
+    case "ATOMIC_INCREMENT":
+      executeAtomicIncrement(nextSnapshot, targetThread, op);
+      break;
+
+    case "ATOMIC_DECREMENT":
+      executeAtomicDecrement(nextSnapshot, targetThread, op);
       break;
 
     default:

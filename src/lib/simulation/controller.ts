@@ -151,6 +151,64 @@ export function stepSimulation(
     const timeAfter = currentSnapshot.logicalTime;
     const ticksConsumed = Math.max(1, timeAfter - timeBefore);
 
+    // Update wait ticks and aging for threads in READY queue
+    currentSnapshot = structuredClone(currentSnapshot);
+    if (!currentSnapshot.threadWaitTicks) {
+      currentSnapshot.threadWaitTicks = {};
+    }
+    if (!currentSnapshot.effectivePriorities) {
+      currentSnapshot.effectivePriorities = {};
+    }
+
+    // Reset wait ticks for the thread that just executed
+    currentSnapshot.threadWaitTicks[threadIdToExecute] = 0;
+    const currentExecThread = currentSnapshot.threads.find((t) => t.id === threadIdToExecute);
+    if (currentExecThread) {
+      currentSnapshot.effectivePriorities[threadIdToExecute] = currentExecThread.priority;
+    }
+
+    // Accumulate wait ticks for all other READY threads
+    const starvationLimit = currentSnapshot.starvationThreshold ?? 6;
+    const maxBasePriority = Math.max(...currentSnapshot.threads.map((t) => t.priority));
+
+    for (const thread of currentSnapshot.threads) {
+      if (thread.id !== threadIdToExecute && thread.state === "READY") {
+        const prevWait = currentSnapshot.threadWaitTicks[thread.id] ?? 0;
+        const newWait = prevWait + ticksConsumed;
+        currentSnapshot.threadWaitTicks[thread.id] = newWait;
+
+        // Apply dynamic priority aging if enabled:
+        // Lower-priority threads gradually gain effective priority as they wait in READY queue
+        if (thread.priority < maxBasePriority) {
+          if (currentSnapshot.enablePriorityAging) {
+            currentSnapshot.effectivePriorities[thread.id] = thread.priority + newWait;
+          } else {
+            currentSnapshot.effectivePriorities[thread.id] = thread.priority;
+          }
+
+          // Check starvation risk threshold for lower-priority threads
+          if (newWait >= starvationLimit) {
+            const alreadyLoggedStarvation = currentSnapshot.eventTrace.some(
+              (e) => e.eventType === "STARVATION_RISK" && e.threadId === thread.id
+            );
+            if (!alreadyLoggedStarvation) {
+              currentSnapshot.eventTrace.push({
+                id: `evt-${currentSnapshot.eventTrace.length + 1}`,
+                timestamp: currentSnapshot.logicalTime,
+                threadId: thread.id,
+                eventType: "STARVATION_RISK",
+                description: `Starvation risk detected: Thread '${thread.name}' (Priority ${thread.priority}) has waited ${newWait} logical ticks in READY queue without CPU allocation`,
+                affectedResource: null,
+              });
+            }
+          }
+        } else {
+          // Threads already at highest priority retain their base priority
+          currentSnapshot.effectivePriorities[thread.id] = thread.priority;
+        }
+      }
+    }
+
     // Evaluate simulation health via diagnostics after operation execution
     const postReport = analyzeSimulation(currentSnapshot);
     if (postReport.isDeadlocked) {

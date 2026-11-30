@@ -16,6 +16,8 @@ import {
   BellIcon,
   MenuIcon,
   CloseIcon,
+  CpuIcon,
+  BankersIcon,
 } from "./icons";
 import { NavItem } from "@/types/dashboard";
 
@@ -37,6 +39,18 @@ const navItems: NavItem[] = [
     label: "Simulation Lab",
     href: "/simulation",
     icon: "simulation-lab",
+  },
+  {
+    id: "cpu-scheduling",
+    label: "CPU Scheduling",
+    href: "/cpu-scheduling",
+    icon: "cpu-scheduling",
+  },
+  {
+    id: "bankers-algorithm",
+    label: "Banker's Algorithm",
+    href: "/bankers-algorithm",
+    icon: "bankers-algorithm",
   },
   {
     id: "deadlock-analyzer",
@@ -90,6 +104,10 @@ export function TopNav() {
         return <ScenarioBuilderIcon size={17} className={iconColor} />;
       case "simulation-lab":
         return <SimulationLabIcon size={17} className={iconColor} />;
+      case "cpu-scheduling":
+        return <CpuIcon size={17} className={iconColor} />;
+      case "bankers-algorithm":
+        return <BankersIcon size={17} className={iconColor} />;
       case "deadlock-analyzer":
         return <DeadlockAnalyzerIcon size={17} className={iconColor} />;
       case "thread-monitor":

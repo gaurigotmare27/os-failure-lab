@@ -787,3 +787,64 @@ export function CheckCircleIcon({
     </svg>
   );
 }
+
+export function CpuIcon({
+  size = 18,
+  width,
+  height,
+  className = "",
+  style,
+  ...props
+}: IconProps) {
+  const finalW = width ?? size;
+  const finalH = height ?? size;
+  return (
+    <svg
+      width={finalW}
+      height={finalH}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`shrink-0 ${className}`}
+      style={{ width: finalW, height: finalH, ...style }}
+      {...props}
+    >
+      <rect x="4" y="4" width="16" height="16" rx="2" />
+      <rect x="9" y="9" width="6" height="6" />
+      <path d="M15 2v2M9 2v2M15 20v2M9 20v2M2 15h2M2 9h2M20 15h2M20 9h2" />
+    </svg>
+  );
+}
+
+export function BankersIcon({
+  size = 18,
+  width,
+  height,
+  className = "",
+  style,
+  ...props
+}: IconProps) {
+  const finalW = width ?? size;
+  const finalH = height ?? size;
+  return (
+    <svg
+      width={finalW}
+      height={finalH}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`shrink-0 ${className}`}
+      style={{ width: finalW, height: finalH, ...style }}
+      {...props}
+    >
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+      <path d="M9 12l2 2 4-4" />
+    </svg>
+  );
+}

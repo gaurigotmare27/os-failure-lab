@@ -22,7 +22,29 @@ export type OperationType =
   | "ACQUIRE_LOCK"
   | "RELEASE_LOCK"
   | "WAIT"
-  | "SIGNAL";
+  | "SIGNAL"
+  | "ATOMIC_INCREMENT"
+  | "ATOMIC_DECREMENT";
+
+/**
+ * Condition definition for conditional operation execution (e.g. conditional WAIT/SIGNAL).
+ */
+export interface OperationCondition {
+  /** Target shared variable identifier or name to inspect */
+  variable?: string;
+  /** Target thread register name to inspect */
+  register?: string;
+  /** Relational comparison operator */
+  operator:
+    | "EQUALS"
+    | "NOT_EQUALS"
+    | "GREATER_THAN"
+    | "LESS_THAN"
+    | "GREATER_OR_EQUAL"
+    | "LESS_OR_EQUAL";
+  /** Reference value to compare against */
+  value: number | string | boolean;
+}
 
 /**
  * 3. ThreadOperation
@@ -41,6 +63,8 @@ export interface ThreadOperation {
   duration?: number;
   /** Optional metadata payload (e.g. memory address, register value) */
   payload?: Record<string, string | number | boolean>;
+  /** Optional conditional guard; if evaluates to false, operation is skipped */
+  condition?: OperationCondition;
 }
 
 /**
@@ -192,7 +216,9 @@ export type TraceEventType =
   | "DEADLOCK_DETECTED"
   | "STEP_LIMIT"
   | "MEMORY_READ"
-  | "MEMORY_WRITE";
+  | "MEMORY_WRITE"
+  | "STARVATION_RISK"
+  | "ATOMIC_OPERATION";
 
 /**
  * 9. TraceEvent
@@ -263,4 +289,12 @@ export interface SimulationSnapshot {
   activeThreadId: string | null;
   /** Complete historical event trace up to this snapshot */
   eventTrace: TraceEvent[];
+  /** Optional flag enabling dynamic priority aging for fair scheduling */
+  enablePriorityAging?: boolean;
+  /** Configurable ticks waiting threshold before flagging STARVATION_RISK (default: 8) */
+  starvationThreshold?: number;
+  /** Per-thread accumulated READY waiting ticks for aging and starvation tracking */
+  threadWaitTicks?: Record<string, number>;
+  /** Dynamic effective priorities computed when priority aging is active */
+  effectivePriorities?: Record<string, number>;
 }

@@ -92,6 +92,7 @@ export type SimulationCondition =
   | "DEADLOCK"
   | "UNRESOLVED_BLOCKING"
   | "MUTEX_CONTENTION"
+  | "STARVATION_RISK"
   | "COMPLETED";
 
 /**
@@ -654,7 +655,33 @@ export function analyzeSimulation(
     };
   }
 
-  // Condition 5: NORMAL EXECUTION
+  // Condition 5: STARVATION RISK
+  const starvationThreshold = snapshot.starvationThreshold ?? 6;
+  const starvingThreads = snapshot.threads.filter(
+    (t) =>
+      t.state === "READY" &&
+      (snapshot.threadWaitTicks?.[t.id] ?? 0) >= starvationThreshold
+  );
+
+  if (starvingThreads.length > 0) {
+    const names = starvingThreads
+      .map((t) => `'${t.name}' (Priority ${t.priority})`)
+      .join(", ");
+    return {
+      condition: "STARVATION_RISK",
+      isDeadlocked: false,
+      isNoProgress: false,
+      involvedThreadIds: starvingThreads.map((t) => t.id),
+      involvedLockIds: [],
+      waitForGraph,
+      summary: `Starvation risk detected: ${names} experiencing prolonged READY queue wait time.`,
+      explanation: `Low-priority thread(s) ${names} have been waiting in READY state for over ${starvationThreshold} clock ticks without execution because higher-priority threads dominate CPU scheduling. While overall execution progresses, this causes thread starvation and unfairness.`,
+      suggestedTechnique:
+        "Enable Dynamic Priority Aging to gradually elevate the effective priority of long-waiting threads, or implement Fair Queuing / Multi-Level Feedback Queues (MLFQ) with time slices.",
+    };
+  }
+
+  // Condition 6: NORMAL EXECUTION
   return {
     condition: "NORMAL_EXECUTION",
     isDeadlocked: false,

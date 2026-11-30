@@ -20,6 +20,8 @@ import {
   raceConditionScenario,
   deadlockScenario,
   producerConsumerScenario,
+  readersWritersScenario,
+  starvationScenario,
 } from "@/lib/simulation/scenarios";
 import { createInitialSnapshot } from "@/lib/simulation/engine";
 import { stepSimulation } from "@/lib/simulation/controller";
@@ -88,6 +90,7 @@ function SimulationLabContent() {
 
   // Playback Control State
   const [isRunning, setIsRunning] = useState<boolean>(false);
+  const [enableAging, setEnableAging] = useState<boolean>(false);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
   // Clear running timer safely
@@ -105,7 +108,18 @@ function SimulationLabContent() {
     setSelectedScenarioId(scenarioId);
     const targetScenario =
       starterScenarios.find((s) => s.id === scenarioId) ?? raceConditionScenario;
-    setSnapshot(createInitialSnapshot(targetScenario));
+    const initial = createInitialSnapshot(targetScenario);
+    initial.enablePriorityAging = enableAging;
+    setSnapshot(initial);
+  };
+
+  const handleToggleAging = () => {
+    const nextVal = !enableAging;
+    setEnableAging(nextVal);
+    setSnapshot((prev) => ({
+      ...prev,
+      enablePriorityAging: nextVal,
+    }));
   };
 
   // Sync query parameter change if navigated externally
@@ -113,6 +127,7 @@ function SimulationLabContent() {
     if (scenarioParam) {
       const resolved = resolveScenarioId(scenarioParam);
       if (resolved !== selectedScenarioId) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         stopExecution();
         setSelectedScenarioId(resolved);
         const targetScenario =
@@ -320,6 +335,11 @@ function SimulationLabContent() {
                 <span className="h-2.5 w-2.5 rounded-full bg-amber-500 animate-ping" />
                 Execution Stalled (Unresolved Blocking)
               </div>
+            ) : diagnosticReport.condition === "STARVATION_RISK" ? (
+              <div className="inline-flex items-center gap-2 rounded-lg bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-800 border border-amber-300 shadow-2xs shrink-0 self-start sm:self-auto">
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-500 animate-pulse" />
+                Starvation Risk Detected (Low-Priority Delayed)
+              </div>
             ) : null}
           </div>
         </div>
@@ -351,7 +371,35 @@ function SimulationLabContent() {
                   <option value={producerConsumerScenario.id}>
                     Producer-Consumer Problem (Bounded Buffer)
                   </option>
+                  <option value={readersWritersScenario.id}>
+                    Readers-Writers Problem (Reader Preference)
+                  </option>
+                  <option value={starvationScenario.id}>
+                    Thread Starvation & Priority Aging
+                  </option>
                 </select>
+
+                {(activeScenario.schedulingPolicy === "PRIORITY" ||
+                  selectedScenarioId === starvationScenario.id) && (
+                  <button
+                    type="button"
+                    onClick={handleToggleAging}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-all ${
+                      enableAging
+                        ? "bg-emerald-50 text-emerald-800 border-emerald-300 shadow-2xs"
+                        : "bg-slate-50 text-slate-600 border-slate-300 hover:bg-slate-100"
+                    }`}
+                    title="When enabled, threads waiting in READY queue gradually gain higher priority"
+                  >
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        enableAging ? "bg-emerald-500 animate-pulse" : "bg-slate-400"
+                      }`}
+                    />
+                    <span>Priority Aging: {enableAging ? "ENABLED" : "DISABLED"}</span>
+                  </button>
+                )}
+
                 <span className="text-xs text-slate-500 leading-normal max-w-lg">
                   {activeScenario.description}
                 </span>

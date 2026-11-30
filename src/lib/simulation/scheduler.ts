@@ -109,7 +109,8 @@ export function scheduleRoundRobin(
  */
 export function schedulePriority(
   readyQueue: string[],
-  threads: ThreadDefinition[]
+  threads: ThreadDefinition[],
+  effectivePriorities?: Record<string, number>
 ): string | null {
   if (!readyQueue || readyQueue.length === 0) {
     return null;
@@ -124,8 +125,9 @@ export function schedulePriority(
     const thread = threadMap.get(threadId);
     // Never schedule BLOCKED or DONE threads
     if (thread && thread.state === "READY") {
-      if (thread.priority > highestPriority) {
-        highestPriority = thread.priority;
+      const priorityVal = effectivePriorities?.[thread.id] ?? thread.priority;
+      if (priorityVal > highestPriority) {
+        highestPriority = priorityVal;
         selectedThreadId = thread.id;
       }
       // If priorities are equal, we preserve the existing selectedThreadId,
@@ -144,12 +146,14 @@ export function schedulePriority(
  * @param policy The active scheduling policy ("FCFS" | "ROUND_ROBIN" | "PRIORITY")
  * @param readyQueue Ordered list of thread IDs
  * @param threads List of thread definitions
+ * @param effectivePriorities Optional dynamic effective priorities (for priority aging)
  * @returns The ID of the next thread to run, or null if no thread is ready
  */
 export function schedule(
   policy: SchedulingPolicy,
   readyQueue: string[],
-  threads: ThreadDefinition[]
+  threads: ThreadDefinition[],
+  effectivePriorities?: Record<string, number>
 ): string | null {
   switch (policy) {
     case "FCFS":
@@ -157,7 +161,7 @@ export function schedule(
     case "ROUND_ROBIN":
       return scheduleRoundRobin(readyQueue, threads);
     case "PRIORITY":
-      return schedulePriority(readyQueue, threads);
+      return schedulePriority(readyQueue, threads, effectivePriorities);
     default:
       return scheduleRoundRobin(readyQueue, threads);
   }

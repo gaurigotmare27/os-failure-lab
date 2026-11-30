@@ -8,6 +8,8 @@ import {
   raceConditionScenario,
   deadlockScenario,
   producerConsumerScenario,
+  readersWritersScenario,
+  starvationScenario,
 } from "@/lib/simulation/scenarios";
 import { createInitialSnapshot } from "@/lib/simulation/engine";
 import { stepSimulation } from "@/lib/simulation/controller";
@@ -88,6 +90,20 @@ export default function ReportsPage() {
         pSnap = stepSimulation(pSnap);
       }
       saveSimulationRun(pSnap, producerConsumerScenario);
+
+      // 4. Readers-Writers run
+      let rwSnap = createInitialSnapshot(readersWritersScenario);
+      while (rwSnap.status !== "COMPLETED" && rwSnap.eventTrace.length < 40) {
+        rwSnap = stepSimulation(rwSnap);
+      }
+      saveSimulationRun(rwSnap, readersWritersScenario);
+
+      // 5. Starvation run
+      let sSnap = createInitialSnapshot(starvationScenario);
+      while (sSnap.status !== "COMPLETED" && sSnap.eventTrace.length < 35) {
+        sSnap = stepSimulation(sSnap);
+      }
+      saveSimulationRun(sSnap, starvationScenario);
 
       const updated = getSavedRuns();
       setSavedRuns(updated);
@@ -270,6 +286,26 @@ export default function ReportsPage() {
           <div className="text-sm text-slate-600 mt-1">
             Scenario: {activeReport?.scenario.name} | Status: {activeReport?.simulation.status} | Generated: {activeReport?.generatedAt}
           </div>
+        </div>
+
+        {/* Domain Navigation Tabs */}
+        <div className="flex flex-wrap items-center gap-2 no-print">
+          <span className="text-xs font-bold text-slate-700 mr-2">Report Domain:</span>
+          <span className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-blue-600 text-white shadow-xs">
+            Concurrency Simulations
+          </span>
+          <Link
+            href="/cpu-scheduling"
+            className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition-colors shadow-2xs"
+          >
+            CPU Scheduling Reports →
+          </Link>
+          <Link
+            href="/bankers-algorithm"
+            className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition-colors shadow-2xs"
+          >
+            Banker&apos;s Safety Reports →
+          </Link>
         </div>
 
         {/* History Selector Bar */}

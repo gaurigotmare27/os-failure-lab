@@ -15,6 +15,8 @@ import {
   LockIcon,
   ClockIcon,
   ArrowRightIcon,
+  CpuIcon,
+  BankersIcon,
 } from "@/components/icons";
 import {
   StatMetric,
@@ -31,21 +33,21 @@ const summaryStats: StatMetric[] = [
   },
   {
     id: "starter-experiments",
-    label: "Starter Experiments",
-    value: "03",
+    label: "Concurrency Scenarios",
+    value: "05",
     subtext: "Preset failure cases",
   },
   {
-    id: "thread-states",
-    label: "Thread States",
+    id: "cpu-labs",
+    label: "CPU Algorithms",
     value: "05",
-    subtext: "POSIX thread model",
+    subtext: "FCFS, SJF, SRTF, RR...",
   },
   {
-    id: "simulation-runs",
-    label: "Simulation Runs",
-    value: "00",
-    subtext: "Recorded traces",
+    id: "bankers-lab",
+    label: "Avoidance Engines",
+    value: "01",
+    subtext: "Banker's Algorithm",
   },
 ];
 
@@ -107,7 +109,23 @@ const quickStartExperiments: QuickStartExperiment[] = [
     description:
       "Bounded buffer synchronization using mutexes and semaphores to coordinate data exchange and guard boundary limits.",
     category: "Synchronization",
-    threads: "4 Threads",
+    threads: "2 Threads",
+  },
+  {
+    id: "exp-readers-writers",
+    title: "Readers-Writers Problem",
+    description:
+      "Reader-preference synchronization allowing multiple concurrent readers while enforcing exclusive writer access.",
+    category: "Readers-Writers",
+    threads: "3 Threads",
+  },
+  {
+    id: "exp-starvation",
+    title: "Thread Starvation & Priority Aging",
+    description:
+      "Low-priority thread starvation under strict priority scheduling, mitigated dynamically via priority aging.",
+    category: "Starvation",
+    threads: "3 Threads",
   },
 ];
 
@@ -214,6 +232,81 @@ export default function Home() {
                   module={learningModules[3]}
                   icon={<ThreadMonitorIcon size={18} className="text-purple-600" />}
                 />
+              </div>
+            </section>
+
+            {/* Specialized Operating System Laboratories */}
+            <section aria-labelledby="specialized-labs-heading" className="space-y-4">
+              <div>
+                <h2
+                  id="specialized-labs-heading"
+                  className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight"
+                >
+                  Specialized Operating System Laboratories
+                </h2>
+                <p className="text-sm text-slate-500 mt-0.5">
+                  Dedicated interactive engines for CPU process scheduling algorithms and Banker&apos;s deadlock avoidance.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="lab-card p-5 flex flex-col justify-between hover:border-slate-300 hover:shadow-xs transition-all group">
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600 border border-blue-200">
+                        <CpuIcon size={18} />
+                      </div>
+                      <span className="text-2xs font-bold uppercase tracking-wider text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">
+                        5 Algorithms
+                      </span>
+                    </div>
+                    <h3 className="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
+                      CPU Scheduling Laboratory
+                    </h3>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Evaluate FCFS, SJF, SRTF, Preemptive Priority, and Round Robin. Interactive Gantt charts, turnaround times, and multi-algorithm comparisons.
+                    </p>
+                  </div>
+                  <div className="pt-4 border-t border-slate-100 mt-4 flex items-center justify-between">
+                    <span className="text-2xs text-slate-400 font-mono">CT • TAT • WT • RT</span>
+                    <Link
+                      href="/cpu-scheduling"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-blue-700"
+                    >
+                      <span>Open CPU Lab</span>
+                      <ArrowRightIcon size={12} />
+                    </Link>
+                  </div>
+                </div>
+
+                <div className="lab-card p-5 flex flex-col justify-between hover:border-slate-300 hover:shadow-xs transition-all group">
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-200">
+                        <BankersIcon size={18} />
+                      </div>
+                      <span className="text-2xs font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                        Deadlock Avoidance
+                      </span>
+                    </div>
+                    <h3 className="text-base font-bold text-slate-900 group-hover:text-emerald-600 transition-colors">
+                      Banker&apos;s Algorithm Laboratory
+                    </h3>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Multi-resource safety verification. Dynamic Need matrix derivation, safe sequence discovery, and resource request evaluation with rollback.
+                    </p>
+                  </div>
+                  <div className="pt-4 border-t border-slate-100 mt-4 flex items-center justify-between">
+                    <span className="text-2xs text-slate-400 font-mono">Need = Max − Alloc</span>
+                    <Link
+                      href="/bankers-algorithm"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 hover:text-emerald-700"
+                    >
+                      <span>Open Banker&apos;s Lab</span>
+                      <ArrowRightIcon size={12} />
+                    </Link>
+                  </div>
+                </div>
               </div>
             </section>
 

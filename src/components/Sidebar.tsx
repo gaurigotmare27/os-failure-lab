@@ -13,6 +13,8 @@ import {
   ReportsIcon,
   SettingsIcon,
   CloseIcon,
+  CpuIcon,
+  BankersIcon,
 } from "./icons";
 import { NavItem } from "@/types/dashboard";
 
@@ -39,6 +41,18 @@ const navItems: NavItem[] = [
     label: "Simulation Lab",
     href: "/simulation",
     icon: "simulation-lab",
+  },
+  {
+    id: "cpu-scheduling",
+    label: "CPU Scheduling",
+    href: "/cpu-scheduling",
+    icon: "cpu-scheduling",
+  },
+  {
+    id: "bankers-algorithm",
+    label: "Banker's Algorithm",
+    href: "/bankers-algorithm",
+    icon: "bankers-algorithm",
   },
   {
     id: "deadlock-analyzer",
@@ -88,6 +102,10 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
         return <ScenarioBuilderIcon size={18} className={iconColor} />;
       case "simulation-lab":
         return <SimulationLabIcon size={18} className={iconColor} />;
+      case "cpu-scheduling":
+        return <CpuIcon size={18} className={iconColor} />;
+      case "bankers-algorithm":
+        return <BankersIcon size={18} className={iconColor} />;
       case "deadlock-analyzer":
         return <DeadlockAnalyzerIcon size={18} className={iconColor} />;
       case "thread-monitor":

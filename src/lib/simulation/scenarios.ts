@@ -444,10 +444,428 @@ export const producerConsumerScenario: Scenario = {
 };
 
 /**
+ * ============================================================================
+ * SCENARIO D: Readers-Writers Problem (Reader Preference)
+ * ============================================================================
+ *
+ * CONCEPT:
+ * Multiple reader threads can read shared data concurrently, but writer threads
+ * require exclusive access. No reader or other writer may access the resource
+ * while a writer is modifying it.
+ *
+ * Synchronization:
+ * - readerMutex: binary semaphore (1) protecting readerCount.
+ * - resource: binary semaphore (1) mutual exclusion lock for the shared data.
+ * - readerCount: shared integer tracking active concurrent readers.
+ *
+ * First reader to arrive locks resource; subsequent readers proceed without locking resource.
+ * Last reader to depart unlocks resource, permitting a waiting writer to proceed.
+ */
+export const readersWritersScenario: Scenario = {
+  id: "scenario-readers-writers",
+  name: "Readers-Writers Problem (Reader Preference)",
+  description:
+    "Demonstrates concurrent multi-reader access and exclusive writer synchronization. The first reader acquires the resource semaphore, and the last reader releases it, while a writer thread blocks and waits for readers to vacate the critical section.",
+  schedulingPolicy: "ROUND_ROBIN",
+  timeQuantum: 3,
+  locks: [],
+  resources: [],
+  sharedVariables: [
+    {
+      id: "var-sharedData",
+      name: "sharedData",
+      initialValue: 100,
+      currentValue: 100,
+    },
+    {
+      id: "var-readerCount",
+      name: "readerCount",
+      initialValue: 0,
+      currentValue: 0,
+    },
+  ],
+  semaphores: [
+    {
+      id: "sem-readerMutex",
+      name: "readerMutex",
+      initialValue: 1,
+      currentValue: 1,
+      waitingQueue: [],
+    },
+    {
+      id: "sem-resource",
+      name: "resource",
+      initialValue: 1,
+      currentValue: 1,
+      waitingQueue: [],
+    },
+  ],
+  threads: [
+    {
+      id: "thread-reader-1",
+      name: "Reader 1",
+      priority: 1,
+      state: "READY",
+      currentOperationIndex: 0,
+      heldLocks: [],
+      waitingReason: null,
+      operations: [
+        {
+          id: "r1-op-1",
+          type: "WAIT",
+          resourceId: "sem-readerMutex",
+          description: "Reader 1 executes wait(readerMutex) to protect readerCount",
+          duration: 1,
+        },
+        {
+          id: "r1-op-2",
+          type: "ATOMIC_INCREMENT",
+          resourceId: "var-readerCount",
+          description: "Reader 1 atomically increments readerCount (0 -> 1)",
+          duration: 1,
+          payload: { variable: "readerCount" },
+        },
+        {
+          id: "r1-op-3",
+          type: "WAIT",
+          resourceId: "sem-resource",
+          description: "Reader 1 (first reader) executes wait(resource) to lock out writers",
+          duration: 1,
+          condition: {
+            variable: "var-readerCount",
+            operator: "EQUALS",
+            value: 1,
+          },
+        },
+        {
+          id: "r1-op-4",
+          type: "SIGNAL",
+          resourceId: "sem-readerMutex",
+          description: "Reader 1 executes signal(readerMutex)",
+          duration: 1,
+        },
+        {
+          id: "r1-op-5",
+          type: "READ",
+          resourceId: "var-sharedData",
+          description: "Reader 1 reads sharedData concurrently with other readers",
+          duration: 1,
+          payload: { targetRegister: "R1", variable: "sharedData" },
+        },
+        {
+          id: "r1-op-6",
+          type: "WAIT",
+          resourceId: "sem-readerMutex",
+          description: "Reader 1 executes wait(readerMutex) before updating readerCount",
+          duration: 1,
+        },
+        {
+          id: "r1-op-7",
+          type: "ATOMIC_DECREMENT",
+          resourceId: "var-readerCount",
+          description: "Reader 1 atomically decrements readerCount",
+          duration: 1,
+          payload: { variable: "readerCount" },
+        },
+        {
+          id: "r1-op-8",
+          type: "SIGNAL",
+          resourceId: "sem-resource",
+          description: "Reader 1 conditional signal(resource) (only if last reader: readerCount == 0)",
+          duration: 1,
+          condition: {
+            variable: "var-readerCount",
+            operator: "EQUALS",
+            value: 0,
+          },
+        },
+        {
+          id: "r1-op-9",
+          type: "SIGNAL",
+          resourceId: "sem-readerMutex",
+          description: "Reader 1 executes signal(readerMutex)",
+          duration: 1,
+        },
+      ],
+    },
+    {
+      id: "thread-reader-2",
+      name: "Reader 2",
+      priority: 1,
+      state: "READY",
+      currentOperationIndex: 0,
+      heldLocks: [],
+      waitingReason: null,
+      operations: [
+        {
+          id: "r2-op-1",
+          type: "WAIT",
+          resourceId: "sem-readerMutex",
+          description: "Reader 2 executes wait(readerMutex) to protect readerCount",
+          duration: 1,
+        },
+        {
+          id: "r2-op-2",
+          type: "ATOMIC_INCREMENT",
+          resourceId: "var-readerCount",
+          description: "Reader 2 atomically increments readerCount (1 -> 2)",
+          duration: 1,
+          payload: { variable: "readerCount" },
+        },
+        {
+          id: "r2-op-3",
+          type: "WAIT",
+          resourceId: "sem-resource",
+          description: "Reader 2 conditional wait(resource) (skips if readerCount != 1)",
+          duration: 1,
+          condition: {
+            variable: "var-readerCount",
+            operator: "EQUALS",
+            value: 1,
+          },
+        },
+        {
+          id: "r2-op-4",
+          type: "SIGNAL",
+          resourceId: "sem-readerMutex",
+          description: "Reader 2 executes signal(readerMutex)",
+          duration: 1,
+        },
+        {
+          id: "r2-op-5",
+          type: "READ",
+          resourceId: "var-sharedData",
+          description: "Reader 2 reads sharedData concurrently with Reader 1",
+          duration: 1,
+          payload: { targetRegister: "R1", variable: "sharedData" },
+        },
+        {
+          id: "r2-op-6",
+          type: "WAIT",
+          resourceId: "sem-readerMutex",
+          description: "Reader 2 executes wait(readerMutex) before updating readerCount",
+          duration: 1,
+        },
+        {
+          id: "r2-op-7",
+          type: "ATOMIC_DECREMENT",
+          resourceId: "var-readerCount",
+          description: "Reader 2 atomically decrements readerCount",
+          duration: 1,
+          payload: { variable: "readerCount" },
+        },
+        {
+          id: "r2-op-8",
+          type: "SIGNAL",
+          resourceId: "sem-resource",
+          description: "Reader 2 (last reader) executes signal(resource) to release writer",
+          duration: 1,
+          condition: {
+            variable: "var-readerCount",
+            operator: "EQUALS",
+            value: 0,
+          },
+        },
+        {
+          id: "r2-op-9",
+          type: "SIGNAL",
+          resourceId: "sem-readerMutex",
+          description: "Reader 2 executes signal(readerMutex)",
+          duration: 1,
+        },
+      ],
+    },
+    {
+      id: "thread-writer",
+      name: "Writer",
+      priority: 1,
+      state: "READY",
+      currentOperationIndex: 0,
+      heldLocks: [],
+      waitingReason: null,
+      operations: [
+        {
+          id: "w-op-1",
+          type: "WAIT",
+          resourceId: "sem-resource",
+          description: "Writer executes wait(resource) -> blocks while readers are active",
+          duration: 1,
+        },
+        {
+          id: "w-op-2",
+          type: "WRITE",
+          resourceId: "var-sharedData",
+          description: "Writer modifies sharedData exclusively (sets to 999)",
+          duration: 1,
+          payload: { variable: "sharedData", value: 999 },
+        },
+        {
+          id: "w-op-3",
+          type: "SIGNAL",
+          resourceId: "sem-resource",
+          description: "Writer executes signal(resource) -> releases exclusive resource lock",
+          duration: 1,
+        },
+      ],
+    },
+  ],
+};
+
+/**
+ * ============================================================================
+ * SCENARIO E: Thread Starvation & Priority Aging
+ * ============================================================================
+ *
+ * CONCEPT:
+ * Demonstrates CPU starvation where a low-priority thread is repeatedly bypassed
+ * in favor of higher-priority threads under strict Priority scheduling.
+ *
+ * Priority Convention (Concurrency Engine):
+ * Higher integer = higher priority.
+ * - High Priority Task 1: Priority 5
+ * - High Priority Task 2: Priority 5
+ * - Low Priority Worker:  Priority 1
+ *
+ * Priority Aging:
+ * When enabled, the low-priority worker's effective priority gradually increases
+ * based on its accumulated READY waiting time, preventing indefinite starvation.
+ */
+export const starvationScenario: Scenario = {
+  id: "scenario-starvation",
+  name: "Thread Starvation & Priority Aging",
+  description:
+    "Demonstrates thread starvation where a low-priority thread is repeatedly bypassed in favor of higher-priority threads under strict priority scheduling. With dynamic priority aging enabled, the starved thread's effective priority gradually elevates, restoring fairness.",
+  schedulingPolicy: "PRIORITY",
+  locks: [],
+  resources: [],
+  sharedVariables: [
+    {
+      id: "var-processedTasks",
+      name: "processedTasks",
+      initialValue: 0,
+      currentValue: 0,
+    },
+  ],
+  semaphores: [],
+  threads: [
+    {
+      id: "thread-high-1",
+      name: "High-Priority Task 1",
+      priority: 5,
+      state: "READY",
+      currentOperationIndex: 0,
+      heldLocks: [],
+      waitingReason: null,
+      operations: [
+        {
+          id: "h1-op-1",
+          type: "COMPUTE",
+          description: "Task 1 executes intensive compute batch 1",
+          duration: 2,
+          payload: { register: "R1", operation: "INCREMENT" },
+        },
+        {
+          id: "h1-op-2",
+          type: "WRITE",
+          resourceId: "var-processedTasks",
+          description: "Task 1 commits batch update to processedTasks",
+          duration: 1,
+          payload: { variable: "processedTasks", sourceRegister: "R1" },
+        },
+        {
+          id: "h1-op-3",
+          type: "COMPUTE",
+          description: "Task 1 executes intensive compute batch 2",
+          duration: 2,
+          payload: { register: "R1", operation: "INCREMENT" },
+        },
+        {
+          id: "h1-op-4",
+          type: "WRITE",
+          resourceId: "var-processedTasks",
+          description: "Task 1 commits final batch update to processedTasks",
+          duration: 1,
+          payload: { variable: "processedTasks", sourceRegister: "R1" },
+        },
+      ],
+    },
+    {
+      id: "thread-high-2",
+      name: "High-Priority Task 2",
+      priority: 5,
+      state: "READY",
+      currentOperationIndex: 0,
+      heldLocks: [],
+      waitingReason: null,
+      operations: [
+        {
+          id: "h2-op-1",
+          type: "COMPUTE",
+          description: "Task 2 executes intensive compute batch 1",
+          duration: 2,
+          payload: { register: "R1", operation: "INCREMENT" },
+        },
+        {
+          id: "h2-op-2",
+          type: "WRITE",
+          resourceId: "var-processedTasks",
+          description: "Task 2 commits batch update to processedTasks",
+          duration: 1,
+          payload: { variable: "processedTasks", sourceRegister: "R1" },
+        },
+        {
+          id: "h2-op-3",
+          type: "COMPUTE",
+          description: "Task 2 executes intensive compute batch 2",
+          duration: 2,
+          payload: { register: "R1", operation: "INCREMENT" },
+        },
+        {
+          id: "h2-op-4",
+          type: "WRITE",
+          resourceId: "var-processedTasks",
+          description: "Task 2 commits final batch update to processedTasks",
+          duration: 1,
+          payload: { variable: "processedTasks", sourceRegister: "R1" },
+        },
+      ],
+    },
+    {
+      id: "thread-low",
+      name: "Low-Priority Worker",
+      priority: 1,
+      state: "READY",
+      currentOperationIndex: 0,
+      heldLocks: [],
+      waitingReason: null,
+      operations: [
+        {
+          id: "low-op-1",
+          type: "COMPUTE",
+          description: "Low-priority worker processes background task",
+          duration: 1,
+          payload: { register: "R1", operation: "INCREMENT" },
+        },
+        {
+          id: "low-op-2",
+          type: "WRITE",
+          resourceId: "var-processedTasks",
+          description: "Low-priority worker commits background results",
+          duration: 1,
+          payload: { variable: "processedTasks", sourceRegister: "R1" },
+        },
+      ],
+    },
+  ],
+};
+
+/**
  * Starter scenarios collection for laboratory experiments.
  */
 export const starterScenarios: Scenario[] = [
   raceConditionScenario,
   deadlockScenario,
   producerConsumerScenario,
+  readersWritersScenario,
+  starvationScenario,
 ];

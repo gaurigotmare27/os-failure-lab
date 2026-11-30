@@ -91,6 +91,10 @@ export function createInitialSnapshot(scenario: Scenario): SimulationSnapshot {
     activeThreadId: null,
     activeThreadQuantumUsed: 0,
     eventTrace: [],
+    threadWaitTicks: {},
+    effectivePriorities: {},
+    enablePriorityAging: false,
+    starvationThreshold: 6,
   };
 }
 
@@ -109,7 +113,8 @@ export function selectNextThread(
   const selectedThreadId = schedule(
     snapshot.schedulingPolicy,
     snapshot.readyQueue,
-    snapshot.threads
+    snapshot.threads,
+    snapshot.effectivePriorities
   );
 
   if (!selectedThreadId) {
@@ -206,6 +211,12 @@ export function dispatchThread(
 
   nextSnapshot.activeThreadId = threadId;
   nextSnapshot.activeThreadQuantumUsed = 0;
+  if (nextSnapshot.threadWaitTicks) {
+    nextSnapshot.threadWaitTicks[threadId] = 0;
+  }
+  if (nextSnapshot.effectivePriorities) {
+    nextSnapshot.effectivePriorities[threadId] = clonedTargetThread.priority;
+  }
 
   // Transition simulation status from IDLE to RUNNING upon first dispatch
   if (nextSnapshot.status === "IDLE") {
